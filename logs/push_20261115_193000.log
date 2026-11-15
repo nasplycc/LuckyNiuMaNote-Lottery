@@ -1,0 +1,5 @@
+openclaw: Retrying with "/home/Jaben/.nvm/versions/node/v24.20.0/bin/node" (managed Gateway service; current Node failed runtime admission).
+[state/agent-db] agent database integrity gate
+[state/agent-db] slow OpenClaw agent database open agentId=finnace elapsedMs=2128 path=/home/Jaben/.openclaw/agents/finnace/agent/openclaw-agent.sqlite pid=4025681 threadId=5 isMainThread=false admissionMode=sync phaseDurationsMs={"open":0,"validation":2049,"configuration":51,"schema":18,"registration":10} integrityGateReason=lease-class integrityGateMode=full integrityGateOutcome=healthy integrityGateMs=2010 integrityCheckSyncMs=2009 integrityOutsideCheckMs=1 canonicalIndexMs=25 repairedIndexCount=0 thresholdMs=1000
+✅ Sent via telegram. Message ID: 22407
+[state/agent-db] agent database clean-close receipt: active-leases
