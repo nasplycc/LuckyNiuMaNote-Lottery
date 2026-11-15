@@ -810,6 +810,30 @@ def fmt_promo_pick(p):
             f"金额：¥{p['cost']} | 最高赠票：¥{p['tier']['max_bonus']}")
 
 
+def normalize_red7(red7, pool):
+    """统一兜底：去重（保序）、截断到7、不足从pool补足，保证恰好7个不同号码。
+    pool 需按红球得分降序，补足时优先用高得分未选号。
+    """
+    seen = set()
+    uniq = []
+    for n in red7:
+        if n not in seen:
+            seen.add(n)
+            uniq.append(n)
+    if len(uniq) > 7:
+        uniq = uniq[:7]
+    elif len(uniq) < 7:
+        for n in pool:
+            if len(uniq) >= 7:
+                break
+            if n not in seen:
+                seen.add(n)
+                uniq.append(n)
+    uniq = sorted(uniq)
+    assert len(uniq) == 7 and len(set(uniq)) == 7, f"normalize_red7 produced invalid red7: {uniq}"
+    return uniq
+
+
 def generate_7x2_compound(candidates, config, history):
     """生成7+2复式选号（主选号）
     
@@ -888,21 +912,19 @@ def generate_7x2_compound(candidates, config, history):
         # 如果重合过多，随机替换部分号码
         if overlap >= 4:
             to_replace = overlap - 2  # 保留2个重号
-            # 从未选中的top15中选
-            candidates = [n for n in top15 if n not in current_set]
-            if len(candidates) >= to_replace:
-                for _ in range(to_replace):
-                    # 替换随机一个重合号码（从当前7个与上期的交集中选，避免 remove 失败）
-                    overlap_now = sorted(last_reds & set(red7))
-                    if not overlap_now or not candidates:
-                        break
-                    repeat_num = random.choice(overlap_now)
-                    replace_with = random.choice(candidates)
-                    if repeat_num in red7 and replace_with not in red7:
-                        red7.remove(repeat_num)
-                        red7.append(replace_with)
-                        candidates.remove(replace_with)
-                red7 = sorted(red7)
+            for _ in range(to_replace):
+                # 每次重建候选池，避免 current_set 过期导致重复/ValueError
+                candidates = [n for n in top15 if n not in set(red7)]
+                # 替换随机一个重合号码（从当前7个与上期的交集中选）
+                overlap_now = sorted(last_reds & set(red7))
+                if not overlap_now or not candidates:
+                    break
+                repeat_num = random.choice(overlap_now)
+                replace_with = random.choice(candidates)
+                if repeat_num in red7 and replace_with not in red7:
+                    red7.remove(repeat_num)
+                    red7.append(replace_with)
+            red7 = sorted(red7)
     
     # 【修正1】重号跟随：从上期号码中保留1-2个
     # 分析发现：近10期平均重号1.1个
@@ -999,7 +1021,7 @@ def generate_7x2_compound(candidates, config, history):
                 red7.remove(worst)
                 red7.append(replacement_pool[0])
     
-    red7 = sorted(red7)
+    red7 = normalize_red7(red7, top15)
     
     # 蓝球2码：2026-10-29 改为可配置策略（默认热号+次热号）
     # 用户要求方案A：停止追冷，按近30期综合频率排序取Top2
@@ -1026,6 +1048,25 @@ def generate_7x2_compound(candidates, config, history):
         # 热号+次热号：按综合频率（近期×3+中期×2+远期×1）排序取Top2
         ranked_blues = sorted(range(1, 17), key=lambda b: (-blue_freq.get(b, 0), b))
         blue2 = sorted(ranked_blues[:2])
+    elif blue_strategy == 'rotation':
+        # 轮转策略：按最近被选时间滚动，8期内可覆盖全部16个蓝球（中蓝率拉回~12.5%）
+        # 纯轮转不做热号微调（审计已证明热度无预测力）
+        lookback = config['generation'].get('blue_rotation_lookback', 10)
+        last_seen = {}
+        try:
+            output_dir = Path(__file__).resolve().parent.parent / 'outputs'
+            pick_files = sorted(output_dir.glob('ssq-picks-*.json'))[-lookback:]
+            for fi, pf in enumerate(pick_files):
+                with open(pf, 'r', encoding='utf-8') as f:
+                    pd = json.load(f)
+                pblues = pd.get('compound_7x2', {}).get('blues', []) or []
+                for b in pblues:
+                    last_seen[b] = fi  # 索引越大越近
+        except Exception:
+            last_seen = {}
+        # 从未选过的排最前（-1），同分按号码升序，保证确定性
+        ranked = sorted(range(1, 17), key=lambda b: (last_seen.get(b, -1), b))
+        blue2 = sorted(ranked[:2])
     elif blue_strategy == 'cold_warm':
         # 冷温搭配：1冷（冷池中遗漏最大）+ 1温（温池中综合频率最高）
         cold_pool = list(cold_blues)

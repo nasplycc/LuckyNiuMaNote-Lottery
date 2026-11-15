@@ -101,7 +101,8 @@
       }
     },
     "default_strategy": "balanced",
-    "blue_strategy": "hot_top2"
+    "blue_strategy": "rotation",
+    "blue_rotation_lookback": 10
   },
   "last_review": {
     "date": "2026-10-27",
