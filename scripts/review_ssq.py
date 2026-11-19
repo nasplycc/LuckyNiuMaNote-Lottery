@@ -83,10 +83,27 @@ def load_latest_pick_for_draw(draw_date=None):
         ymd = draw_date.replace('-', '')
         same_day = [p for p in files if ymd in p.name]
         if same_day:
-            # 优先读取当天最新的（包含完整compound_7x2数据）
-            # 按时间戳排序，取最新的
-            same_day.sort(key=lambda x: x.stat().st_mtime, reverse=True)
-            target = same_day[0]
+            # 优先取当天「正式发号」（official=true 标记，由 generate_and_deliver.sh --official 生成）
+            # 只有正式发号才对应真实投注；验证/测试产物不带标记，复盘不应误取。
+            official_same_day = []
+            for p in same_day:
+                try:
+                    with open(p, 'r', encoding='utf-8') as f:
+                        d = json.load(f)
+                    if d.get('official') is True:
+                        official_same_day.append(p)
+                except Exception:
+                    continue
+            if official_same_day:
+                official_same_day.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+                target = official_same_day[0]
+            else:
+                # 兼容：修复前生成的正式发号无标记，回退当天最新（含完整 compound_7x2）
+                same_day.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+                target = same_day[0]
+
+    if target is None:
+        return None, None
 
     with open(target, 'r', encoding='utf-8') as f:
         return json.load(f), target

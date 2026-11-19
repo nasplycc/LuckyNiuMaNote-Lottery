@@ -402,8 +402,9 @@ def generate_candidates_v2(config, history):
     return candidates, red_meta, blue_meta, trends
 
 
-def save_output(candidates, config, history=None, red_meta=None, blue_meta=None, trends=None):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+def save_output(candidates, config, history=None, red_meta=None, blue_meta=None, trends=None, output_dir=None, official=False):
+    outdir = output_dir or OUTPUT_DIR
+    outdir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime('%Y%m%d-%H%M%S')
 
     # === 蓝球差异化覆盖 — 从高分候选池中选蓝球尽量不重复的5注 ===
@@ -434,6 +435,8 @@ def save_output(candidates, config, history=None, red_meta=None, blue_meta=None,
         'main': selected[:main_count],
         'backup': selected[main_count:main_count + backup_count],
     }
+    if official:
+        out['official'] = True  # 正式发号标记：复盘只认此标记
 
     # 附加筛选逻辑（如果有数据）
     if history and red_meta and blue_meta and trends:
@@ -495,7 +498,7 @@ def save_output(candidates, config, history=None, red_meta=None, blue_meta=None,
     # === 7+2复式输出（如果需要） ===
     # 注意：需要在调用方生成后手动添加到out中
 
-    path = OUTPUT_DIR / f'ssq-picks-{ts}.json'
+    path = outdir / f'ssq-picks-{ts}.json'
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
 
@@ -1180,27 +1183,37 @@ def fmt_7x2_pick(p):
 
 def main():
     import sys
-    
+
     config = load_config()
     history = load_history()
-    
+
+    # 参数解析：--promo 活动模式；--official 正式发号（打标记）；--output-dir 指定输出目录（验证用）
+    argv = sys.argv[1:]
+    promo_mode = '--promo' in argv
+    official = '--official' in argv
+    output_dir = None
+    if '--output-dir' in argv:
+        idx = argv.index('--output-dir')
+        if idx + 1 < len(argv):
+            output_dir = argv[idx + 1]
+
     # 检查是否有活动参数
-    if len(sys.argv) > 1 and sys.argv[1] == '--promo':
+    if promo_mode:
         # 活动选号模式
         promo = get_active_promo()
         if not promo:
             print('❌ 当前没有有效的促销活动')
             return
-        
+
         print(f'🎁 活动选号模式：{promo["name"]}')
         print(f'活动期间：{promo["start_date"]} 至 {promo["end_date"]}')
         print(f'适用期数：{promo["draw_range"]["start"]}-{promo["draw_range"]["end"]} ({promo["draw_range"]["total_draws"]}期)')
         print(f'规则：单票中奖超¥{promo["rules"]["min_prize"]} 赠等额赠票（最高¥{promo["rules"]["bonus_cap"]}）')
         print()
-        
+
         promo_picks = generate_promo_picks(config, history, promo)
         path, out = save_promo_output(promo_picks, promo, config)
-        
+
         print('📋 活动推荐复式投注:')
         for p in promo_picks:
             print('-', fmt_promo_pick(p))
@@ -1210,7 +1223,8 @@ def main():
     else:
         # 普通选号模式
         candidates, red_meta, blue_meta, trends = generate_candidates_v2(config, history)
-        path, out = save_output(candidates, config, history, red_meta, blue_meta, trends)
+        path, out = save_output(candidates, config, history, red_meta, blue_meta, trends,
+                                output_dir=output_dir, official=official)
 
         # === 生成筛选逻辑说明 ===
         hot_reds, warm_reds, cold_reds, red_freq, red_omit = red_meta

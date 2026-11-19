@@ -26,7 +26,7 @@ if [ -z "$OPENCLAW_BIN" ]; then
 fi
 echo "🔧 使用 openclaw: $OPENCLAW_BIN" >&2
 
-OUT="$(python3 scripts/generate_ssq.py 2>&1)"
+OUT="$(python3 scripts/generate_ssq.py --official 2>&1)"
 RC=$?
 if [ $RC -ne 0 ]; then
   echo "$OUT"
