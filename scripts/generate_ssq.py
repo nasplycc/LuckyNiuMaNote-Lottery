@@ -834,6 +834,39 @@ def normalize_red7(red7, pool):
     return uniq
 
 
+def judge_ssq_prize(rc, bh):
+    """双色球单注官方判级。rc=红球命中数(0-6)，bh=蓝球是否命中。
+    返回 (奖级, 单注奖金)。浮动奖取固定预估：一等500万、二等10万。
+    """
+    if rc == 6 and bh:
+        return '一等奖', 5000000
+    if rc == 6 and not bh:
+        return '二等奖', 100000
+    if rc == 5 and bh:
+        return '三等奖', 3000
+    if rc == 5 and not bh:
+        return '四等奖', 200
+    if rc == 4 and bh:
+        return '四等奖', 200
+    if rc == 4 and not bh:
+        return '五等奖', 10
+    if rc == 3 and bh:
+        return '五等奖', 10
+    if rc == 3 and not bh:
+        return None, 0
+    if rc == 2 and bh:
+        return '六等奖', 5
+    if rc == 2 and not bh:
+        return None, 0
+    if rc == 1 and bh:
+        return '六等奖', 5
+    if rc == 1 and not bh:
+        return None, 0
+    if rc == 0 and bh:
+        return '六等奖', 5
+    return None, 0
+
+
 def generate_7x2_compound(candidates, config, history):
     """生成7+2复式选号（主选号）
     
@@ -1095,49 +1128,34 @@ def generate_7x2_compound(candidates, config, history):
         )
         blue2 = sorted({hot_blue, omission_blue})
     
-    # 计算奖金表（按红球命中数分类）
+    # 计算奖金表（逐注精确判级，2026-11-19 修正）
+    # 7+2复式 = C(7,6)×2 = 14注。对给定红球命中数k（开奖6红与7红的交集大小，0-6）：
+    #   - 7红中选6，排除未命中红球(7-k个) → rc=k 的组合数 = (7-k)
+    #   - 排除命中红球(k个) → rc=k-1 的组合数 = k
+    # 每个组合×2个蓝球=2注；蓝球命中时只有1个蓝球命中（1注中/1注不中）。
+    # 所以：蓝中场景 = (7-k)注rc=k + k注rc=k-1；蓝不中场景同理。
     bonus_table = []
-    from math import comb
-    for k in range(7, -1, -1):
-        k = int(k)  # 确保是整数
-        # 7+2复式共14注
-        # 对于k个中奖红球：
-        # - 包含k个中奖红的红球组合数 = C(k, k) × C(7-k, 6-k) = C(7-k, 6-k) = 7-k
-        # - 每个这样的组合 × 2个蓝球 = 2×(7-k)注
-        notes_k = (7 - k) * 2
-        
-        # 根据k确定奖项
-        if k == 6:
-            bonus_per_note = 5000000  # 一等奖
-        elif k == 5:
-            bonus_per_note = 3000  # 三等奖
-        elif k == 4:
-            bonus_per_note = 200  # 四等奖
-        elif k == 3:
-            bonus_per_note = 10  # 五等奖
-        else:
-            bonus_per_note = 5  # 六等奖
-        
-        total_bonus = notes_k * bonus_per_note
-        net_profit = total_bonus - 28  # 成本28元
-        
-        bonus_table.append({
-            'red_hits': k,
-            'blue_hits': '1或2',
-            'notes': notes_k,
-            'bonus_per_note': bonus_per_note,
-            'total_bonus': total_bonus,
-            'net_profit': net_profit
-        })
-    
-    # 蓝球全中（2个都中）的特殊情况
-    # 7+2复式如果两个蓝都中，相当于2倍的中奖
-    bonus_table.insert(0, {
-        'red_hits': 'any',
-        'blue_hits': 2,
-        'multiplier': 2,
-        'note': '蓝球双中，所有中奖注×2'
-    })
+    for k in range(6, -1, -1):
+        for bh_flag, bh_label in ((True, '蓝中'), (False, '蓝不中')):
+            total_bonus = 0
+            # rc = k 部分（排除未命中红球）
+            if 7 - k > 0:
+                _, amt = judge_ssq_prize(k, bh_flag)
+                total_bonus += (7 - k) * amt
+            # rc = k-1 部分（排除命中红球）
+            if k > 0:
+                _, amt = judge_ssq_prize(k - 1, bh_flag)
+                total_bonus += k * amt
+            # 蓝不中场景注数 = 蓝中场景注数 = 7注（红组合数7 × 1个蓝球）
+            notes_this = 7
+            bonus_table.append({
+                'red_hits': k,
+                'blue_hits': bh_label,
+                'notes': notes_this,
+                'bonus_per_note': 'mixed',  # 该场景含不同奖级注，标注为混合
+                'total_bonus': total_bonus,
+                'net_profit': total_bonus - 28,
+            })
     
     return {
         'type': '7+2复式',
@@ -1242,14 +1260,13 @@ def main():
         print('━' * 38)
         print(f"  {fmt_7x2_pick(compound_7x2)}")
         print()
-        print('  奖金预估（按红球命中数）:')
-        for item in compound_7x2['bonus_table'][:6]:  # 只显示前6个（6红到1红）
-            if 'red_hits' in item and isinstance(item['red_hits'], int):
-                k = item['red_hits']
-                bonus = item['total_bonus']
-                net = item['net_profit']
-                print(f'    中{k}红+1蓝: 奖金¥{bonus}, 净收益¥{net:+d}')
-        print(f'    中0红+1蓝: 奖金¥35, 净收益¥+7 ✅')
+        print('  奖金预估（按红球命中数 k × 蓝球状态，逐注精确判级）:')
+        for item in compound_7x2['bonus_table']:
+            k = item['red_hits']
+            bl = item['blue_hits']
+            bonus = item['total_bonus']
+            net = item['net_profit']
+            print(f'    中{k}红+{bl}: 奖金¥{bonus:,}, 净收益¥{net:+,d}')
         
         # 保存7+2结果到JSON
         out['compound_7x2'] = compound_7x2

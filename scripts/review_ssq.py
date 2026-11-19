@@ -201,6 +201,33 @@ def summarize_shape(draw):
     }
 
 
+def _judge_ssq_prize(rc, bh):
+    """双色球单注官方判级（与 generate_ssq.judge_ssq_prize 一致，内联避免耦合）。
+    返回 (奖级, 单注奖金)。浮动奖取固定预估：一等500万、二等10万。
+    """
+    if rc == 6 and bh:
+        return '一等奖', 5000000
+    if rc == 6 and not bh:
+        return '二等奖', 100000
+    if rc == 5 and bh:
+        return '三等奖', 3000
+    if rc == 5 and not bh:
+        return '四等奖', 200
+    if rc == 4 and bh:
+        return '四等奖', 200
+    if rc == 4 and not bh:
+        return '五等奖', 10
+    if rc == 3 and bh:
+        return '五等奖', 10
+    if rc == 2 and bh:
+        return '六等奖', 5
+    if rc == 1 and bh:
+        return '六等奖', 5
+    if rc == 0 and bh:
+        return '六等奖', 5
+    return None, 0
+
+
 def summarize_compound_7x2(compound, draw):
     reds = set(compound['reds'])
     blues = set(compound['blues'])
@@ -215,16 +242,10 @@ def summarize_compound_7x2(compound, draw):
         rc = len(set(rcombo) & set(draw['reds']))
         for blue in sorted(blues):
             bh = (blue == draw['blue'])
-            if rc == 6 and bh:
-                bonus += 5000000; per_note.append(('一等奖', 5000000))
-            elif rc == 5 and bh:
-                bonus += 3000; per_note.append(('三等奖', 3000))
-            elif rc == 4:
-                bonus += 200; per_note.append(('四等奖', 200))
-            elif rc == 3 and bh:
-                bonus += 10; per_note.append(('五等奖', 10))
-            elif bh:
-                bonus += 5; per_note.append(('六等奖', 5))
+            lv, amt = _judge_ssq_prize(rc, bh)
+            if lv:
+                bonus += amt
+                per_note.append((lv, amt))
     from collections import Counter
     level_counts = Counter(k for k, _ in per_note)
     winning_notes = len(per_note)
