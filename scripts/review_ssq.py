@@ -46,31 +46,36 @@ def load_latest_draw():
     }
 
 
-def load_latest_pick_for_draw(draw_date=None):
+def load_latest_pick_for_draw(draw_date=None, draw_id=None):
     # 优先使用 picks-review-map.json 中记录的"用户实际购买"选号文件，
     # 避免同一天存在多份选号文件时默认取最新（19:30）而拿错目标。
     map_path = ROOT / 'memory' / 'picks-review-map.json'
     if map_path.exists():
         try:
             m = json.load(map_path.open(encoding='utf-8'))
-            # 找到该日期对应的期号记录
-            ymd = draw_date.replace('-', '')
-            for draw_id, rec in m.items():
-                rid = str(draw_id)
-                rec_date = str(rec.get('draw_date', '')).replace('-', '')
-                hit = bool(ymd and (
-                    rec_date.endswith(ymd[-6:]) or  # draw_date 日期匹配
-                    rid.endswith(ymd[-3:])          # 期号尾三位匹配
-                ))
-                if not hit and len(m) == 1:
-                    hit = True  # 兜底：唯一记录直接采用
-                if hit:
+            # 找到与当前期号精确匹配的记录（期号是唯一键，不做日期后缀模糊匹配）
+            # 修复（2026-11-22）：旧逻辑用期号后三位 vs 日期后三位，
+            # 导致 26122 与日期 2026-11-22 巧合命中（122==122），误取旧选号。
+            if draw_id:
+                rec = m.get(str(draw_id))
+                if rec:
                     rel = rec.get('picks_file')
                     if rel:
                         p = ROOT / rel
                         if p.exists():
                             with open(p, 'r', encoding='utf-8') as f:
                                 return json.load(f), p
+            # 兜底：无期号匹配时，仅按 draw_date 精确匹配（日期全等，非后缀）
+            if draw_date:
+                for rec in m.values():
+                    rec_date = str(rec.get('draw_date', ''))
+                    if rec_date and rec_date == draw_date:
+                        rel = rec.get('picks_file')
+                        if rel:
+                            p = ROOT / rel
+                            if p.exists():
+                                with open(p, 'r', encoding='utf-8') as f:
+                                    return json.load(f), p
         except Exception as e:
             print(f"⚠️ 读取 picks-review-map.json 失败({e})，回退默认逻辑")
 
@@ -381,7 +386,7 @@ def main():
         return
 
     draw = load_latest_draw()
-    picks, pick_path = load_latest_pick_for_draw(draw['draw_date'])
+    picks, pick_path = load_latest_pick_for_draw(draw['draw_date'], draw['draw_id'])
     if not picks:
         print(f"⚠️ 已更新到 {draw['draw_id']} 期开奖号码，但没找到对应选号文件。")
         print(f"开奖号码：{' '.join(f'{n:02d}' for n in draw['reds'])} + 蓝 {draw['blue']:02d}")
