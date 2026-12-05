@@ -1,0 +1,114 @@
+{
+  "data": {
+    "total_draws_in_history": 3536,
+    "first": "03001 2003-02-23",
+    "last": "26139 2026-12-03",
+    "test_first": "23093 2023-08-13",
+    "test_last": "26139 2026-12-03",
+    "test_periods": 500,
+    "notes_per_period": 14
+  },
+  "v3": {
+    "periods": 500,
+    "notes": 7000,
+    "avg_red_hits_per_note": 1.093,
+    "pct_ge3_red": 6.257142857142857,
+    "pct_ge4_red": 0.5142857142857142,
+    "blue_hit_rate_pct": 6.214285714285714,
+    "any_prize_note_rate_pct": 6.671428571428572,
+    "total_cost_yuan": 14000,
+    "total_prize_yuan": 6405,
+    "return_rate_pct": 45.75,
+    "prize_counts": {
+      "sixth": 403,
+      "fifth": 59,
+      "fourth": 4,
+      "third": 1
+    }
+  },
+  "v3_structure": {
+    "blue_distinct_per_period": 14,
+    "blue_two_consecutive_periods_cover_all_16": true,
+    "blue_max_gap_periods_per_blue": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "5": 2,
+      "6": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2,
+      "11": 2,
+      "12": 2,
+      "13": 2,
+      "14": 2,
+      "15": 2,
+      "16": 2
+    },
+    "blue_overall_max_gap_periods": 2,
+    "red_usage_min": 1268,
+    "red_usage_max": 1281,
+    "red_usage_max_min_ratio": 1.0102523659305993,
+    "red_usage_gini": 0.0014,
+    "popular_form_notes": 0,
+    "popular_form_rate_pct": 0.0
+  },
+  "random_baseline_20_seeds": {
+    "avg_red_hits_per_note": {
+      "mean": 1.0895,
+      "stdev": 0.0131,
+      "min": 1.0584,
+      "max": 1.113
+    },
+    "pct_ge3_red": {
+      "mean": 5.7171,
+      "stdev": 0.3214,
+      "min": 5.0714,
+      "max": 6.2429
+    },
+    "pct_ge4_red": {
+      "mean": 0.5179,
+      "stdev": 0.07,
+      "min": 0.3857,
+      "max": 0.7286
+    },
+    "blue_hit_rate_pct": {
+      "mean": 6.3421,
+      "stdev": 0.3131,
+      "min": 5.8429,
+      "max": 6.9714
+    },
+    "any_prize_note_rate_pct": {
+      "mean": 6.8271,
+      "stdev": 0.3099,
+      "min": 6.3429,
+      "max": 7.4429
+    },
+    "return_rate_pct": {
+      "mean": 26.9875,
+      "stdev": 7.4,
+      "min": 21.6429,
+      "max": 46.2857
+    },
+    "red_usage_max_min_ratio": {
+      "mean": 1.1082,
+      "stdev": 0.0282,
+      "min": 1.0731,
+      "max": 1.1708
+    },
+    "red_usage_gini": {
+      "mean": 0.0134,
+      "stdev": 0.0018,
+      "min": 0.0109,
+      "max": 0.0172
+    },
+    "popular_form_rate_pct": {
+      "mean": 28.7179,
+      "stdev": 0.5401,
+      "min": 27.8286,
+      "max": 29.6857
+    }
+  }
+}
