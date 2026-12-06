@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """双色球 v3 回测 — 新写代码。只读历史 CSV（纯数据），不导入任何旧代码。
 
+投注结构：7+2 复式（7 红 + 2 蓝，展开 14 注，¥28/期），与正式发号一致。
+
 方法：
 - 取历史库最后 N 期（config.backtest.periods，默认 500）为测试集，按时间顺序走步。
-- v3 生成每期号码时只用：固定轮转状态、回测期内自建的红球使用计数、
+- v3 生成每期复式时只用：固定蓝球轮转状态、回测期内自建的红球使用计数、
   上一期开奖红球（热门规避的复刻检查，本来就是发号前已知信息）。
   不使用当期/未来开奖信息，无偷看。
-- 纯随机基线：20 个不同种子，每种子同口径跑满 500 期 x 14 注。
-- 指标全部用每注口径。一二等奖用 config 的固定保守口径计入返奖（并单独计数）。
+- 纯随机基线：20 个不同种子，每种子同结构同口径（随机 7 红 + 随机 2 蓝
+  展开 14 注）跑满 500 期。
+- 指标全部用每注（展开注）口径。一二等奖用 config 的固定保守口径计入
+  返奖（并单独计数）。
 输出 backtest_results.json，并打印摘要。
 """
 import csv
@@ -98,46 +102,40 @@ def run_v3(cfg, test_draws, all_draws):
     idx0 = all_draws.index(test_draws[0])
     state = None
     per_period, red_usage = [], Counter()
-    blue_last_seen, blue_max_gap, blue_seen_periods = {}, {}, {}
+    blues_by_period = []
     popular_notes = 0
     for j, draw in enumerate(test_draws):
         prev_reds = all_draws[idx0 + j - 1]["reds"] if idx0 + j > 0 else None
         seed = cfg["backtest"]["v3_seed"] + j
-        notes, state = gen.generate_period(cfg, draw["draw_id"], seed=seed,
-                                           state=state, prev_reds=prev_reds)
+        result, state = gen.generate_period(cfg, draw["draw_id"], seed=seed,
+                                            state=state, prev_reds=prev_reds)
+        notes = result["notes"]
+        compound = result["compound_7x2"]
         s = score_notes(notes, draw, cfg); s["n"] = len(notes)
         per_period.append(s)
+        red_usage.update(compound["reds"])  # 复式口径：7 红各 +1/期
+        blues_by_period.append(set(compound["blues"]))
         for note in notes:
-            red_usage.update(note["reds"])
             pop, _ = gen.is_popular(note["reds"], prev_reds)
             popular_notes += pop
-            blue_seen_periods.setdefault(note["blue"], set()).add(j)
-        for b in range(1, 17):
-            if b in blue_seen_periods and blue_seen_periods[b]:
-                pass
-    # 蓝球覆盖：每个蓝球相邻出现期间的最大间隔（期）
-    for b, periods_set in blue_seen_periods.items():
-        ps = sorted(periods_set)
-        gaps = [b_ - a for a, b_ in zip(ps, ps[1:])]
+    # 蓝球：任一蓝球相邻出现的最大间隔（期）；连续 8 期是否覆盖全部 16 个
+    blue_max_gap = {}
+    for b in range(1, 17):
+        ps = [j for j, bs in enumerate(blues_by_period) if b in bs]
+        gaps = [y - x for x, y in zip(ps, ps[1:])]
         blue_max_gap[b] = max(gaps) if gaps else len(test_draws)
-    # 连续 2 期覆盖全部 16 蓝球？
-    two_period_full = True
-    blues_by_period = []
-    # 重新从 state 无法还原每期蓝球，故在上面循环外重算轮转序列（确定性）
-    order = gen.rotation_order(cfg)
-    off = 0
-    for _ in test_draws:
-        blues_by_period.append({order[(off + i) % 16] for i in range(cfg["notes_per_period"])})
-        off = (off + cfg["notes_per_period"]) % 16
-    for a, bset in zip(blues_by_period, blues_by_period[1:]):
-        if len(a | bset) != 16:
-            two_period_full = False
+    window = cfg["generation"]["blue_rotation"]["coverage_periods"]
+    eight_cover = all(
+        len(set().union(*blues_by_period[j:j + window])) == 16
+        for j in range(len(blues_by_period) - window + 1))
     counts = [red_usage.get(n, 0) for n in range(1, 34)]
     struct = {
-        "blue_distinct_per_period": cfg["notes_per_period"],
-        "blue_two_consecutive_periods_cover_all_16": two_period_full,
+        "structure": "7+2 compound",
+        "blue_distinct_per_period": 2,
+        "blue_any_8_consecutive_periods_cover_all_16": eight_cover,
         "blue_max_gap_periods_per_blue": {str(k): v for k, v in sorted(blue_max_gap.items())},
         "blue_overall_max_gap_periods": max(blue_max_gap.values()),
+        "red_usage_basis": "compound appearances (7 reds per period)",
         "red_usage_min": min(counts), "red_usage_max": max(counts),
         "red_usage_max_min_ratio": max(counts) / min(counts),
         "red_usage_gini": round(gini(counts), 4),
@@ -148,18 +146,19 @@ def run_v3(cfg, test_draws, all_draws):
 
 
 def run_random(cfg, test_draws, all_draws, seed):
+    """纯随机基线：同为 7+2 结构（随机 7 红 + 随机 2 蓝），只差选号方法。"""
     rng = random.Random(seed)
     idx0 = all_draws.index(test_draws[0])
     per_period, red_usage, popular = [], Counter(), 0
     for j, draw in enumerate(test_draws):
         prev_reds = all_draws[idx0 + j - 1]["reds"] if idx0 + j > 0 else None
-        notes = [{"reds": sorted(rng.sample(range(1, 34), 6)),
-                  "blue": rng.randint(1, 16)}
-                 for _ in range(cfg["notes_per_period"])]
+        reds7 = sorted(rng.sample(range(1, 34), 7))
+        blues2 = sorted(rng.sample(range(1, 17), 2))
+        notes = gen.expand_compound(reds7, blues2)
         s = score_notes(notes, draw, cfg); s["n"] = len(notes)
         per_period.append(s)
+        red_usage.update(reds7)
         for note in notes:
-            red_usage.update(note["reds"])
             pop, _ = gen.is_popular(note["reds"], prev_reds)
             popular += pop
     agg = aggregate(per_period, cfg)
@@ -194,7 +193,8 @@ def main():
                  "test_first": f"{test[0]['draw_id']} {test[0]['draw_date']}",
                  "test_last": f"{test[-1]['draw_id']} {test[-1]['draw_date']}",
                  "test_periods": len(test),
-                 "notes_per_period": cfg["notes_per_period"]},
+                 "notes_per_period": cfg["notes_per_period"],
+                 "structure": "7+2 compound expanded to 14 notes per period"},
         "v3": v3, "v3_structure": struct,
         "random_baseline_20_seeds": baseline,
     }

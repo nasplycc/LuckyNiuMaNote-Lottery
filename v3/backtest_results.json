@@ -6,109 +6,110 @@
     "test_first": "23093 2023-08-13",
     "test_last": "26139 2026-12-03",
     "test_periods": 500,
-    "notes_per_period": 14
+    "notes_per_period": 14,
+    "structure": "7+2 compound expanded to 14 notes per period"
   },
   "v3": {
     "periods": 500,
     "notes": 7000,
-    "avg_red_hits_per_note": 1.093,
-    "pct_ge3_red": 6.257142857142857,
-    "pct_ge4_red": 0.5142857142857142,
-    "blue_hit_rate_pct": 6.214285714285714,
-    "any_prize_note_rate_pct": 6.671428571428572,
+    "avg_red_hits_per_note": 1.1502857142857144,
+    "pct_ge3_red": 7.2,
+    "pct_ge4_red": 0.34285714285714286,
+    "blue_hit_rate_pct": 6.6,
+    "any_prize_note_rate_pct": 6.942857142857143,
     "total_cost_yuan": 14000,
-    "total_prize_yuan": 6405,
-    "return_rate_pct": 45.75,
+    "total_prize_yuan": 2670,
+    "return_rate_pct": 19.071428571428573,
     "prize_counts": {
-      "sixth": 403,
-      "fifth": 59,
-      "fourth": 4,
-      "third": 1
+      "fifth": 48,
+      "sixth": 438
     }
   },
   "v3_structure": {
-    "blue_distinct_per_period": 14,
-    "blue_two_consecutive_periods_cover_all_16": true,
+    "structure": "7+2 compound",
+    "blue_distinct_per_period": 2,
+    "blue_any_8_consecutive_periods_cover_all_16": true,
     "blue_max_gap_periods_per_blue": {
-      "1": 2,
-      "2": 2,
-      "3": 2,
-      "4": 2,
-      "5": 2,
-      "6": 2,
-      "7": 2,
-      "8": 2,
-      "9": 2,
-      "10": 2,
-      "11": 2,
-      "12": 2,
-      "13": 2,
-      "14": 2,
-      "15": 2,
-      "16": 2
+      "1": 8,
+      "2": 8,
+      "3": 8,
+      "4": 8,
+      "5": 8,
+      "6": 8,
+      "7": 8,
+      "8": 8,
+      "9": 8,
+      "10": 8,
+      "11": 8,
+      "12": 8,
+      "13": 8,
+      "14": 8,
+      "15": 8,
+      "16": 8
     },
-    "blue_overall_max_gap_periods": 2,
-    "red_usage_min": 1268,
-    "red_usage_max": 1281,
-    "red_usage_max_min_ratio": 1.0102523659305993,
-    "red_usage_gini": 0.0014,
+    "blue_overall_max_gap_periods": 8,
+    "red_usage_basis": "compound appearances (7 reds per period)",
+    "red_usage_min": 96,
+    "red_usage_max": 134,
+    "red_usage_max_min_ratio": 1.3958333333333333,
+    "red_usage_gini": 0.062,
     "popular_form_notes": 0,
     "popular_form_rate_pct": 0.0
   },
   "random_baseline_20_seeds": {
     "avg_red_hits_per_note": {
-      "mean": 1.0895,
-      "stdev": 0.0131,
-      "min": 1.0584,
-      "max": 1.113
+      "mean": 1.1013,
+      "stdev": 0.0376,
+      "min": 1.0337,
+      "max": 1.176
     },
     "pct_ge3_red": {
-      "mean": 5.7171,
-      "stdev": 0.3214,
-      "min": 5.0714,
-      "max": 6.2429
+      "mean": 5.9043,
+      "stdev": 0.8306,
+      "min": 4.5143,
+      "max": 7.7429
     },
     "pct_ge4_red": {
-      "mean": 0.5179,
-      "stdev": 0.07,
-      "min": 0.3857,
-      "max": 0.7286
+      "mean": 0.5957,
+      "stdev": 0.2749,
+      "min": 0.1714,
+      "max": 1.1714
     },
     "blue_hit_rate_pct": {
-      "mean": 6.3421,
-      "stdev": 0.3131,
-      "min": 5.8429,
-      "max": 6.9714
+      "mean": 5.95,
+      "stdev": 0.7736,
+      "min": 4.0,
+      "max": 7.9
     },
     "any_prize_note_rate_pct": {
-      "mean": 6.8271,
-      "stdev": 0.3099,
-      "min": 6.3429,
-      "max": 7.4429
+      "mean": 6.4993,
+      "stdev": 0.7795,
+      "min": 4.7143,
+      "max": 8.4143
     },
     "return_rate_pct": {
-      "mean": 26.9875,
-      "stdev": 7.4,
-      "min": 21.6429,
-      "max": 46.2857
+      "mean": 29.1411,
+      "stdev": 17.6156,
+      "min": 15.8214,
+      "max": 81.8214
     },
     "red_usage_max_min_ratio": {
-      "mean": 1.1082,
-      "stdev": 0.0282,
-      "min": 1.0731,
-      "max": 1.1708
+      "mean": 1.4239,
+      "stdev": 0.1017,
+      "min": 1.266,
+      "max": 1.5921
     },
     "red_usage_gini": {
-      "mean": 0.0134,
-      "stdev": 0.0018,
-      "min": 0.0109,
-      "max": 0.0172
+      "mean": 0.0467,
+      "stdev": 0.0064,
+      "min": 0.0379,
+      "max": 0.0582
     },
     "popular_form_rate_pct": {
-      "mean": 28.7179,
-      "stdev": 0.5401,
-      "min": 27.8286,
-      "max": 29.6857
+      "mean": 29.1486,
+      "stdev": 1.9627,
+      "min": 25.3429,
+      "max": 32.4
     }
   }
 }
